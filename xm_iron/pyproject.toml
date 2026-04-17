@@ -1,0 +1,8 @@
+[project]
+name = "xm-iron"
+version = "1.0.0"
+description = "铁矿石AI预测系统"
+requires-python = ">=3.10"
+dependencies = [
+    "flask>=3.0.0",
+]

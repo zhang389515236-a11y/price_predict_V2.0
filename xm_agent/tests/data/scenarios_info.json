@@ -1,0 +1,14 @@
+{
+  "scenarios": [
+    {
+      "id": 1,
+      "name": "scenario1",
+      "description": "Test scenario 1"
+    },
+    {
+      "id": 2,
+      "name": "scenario2",
+      "description": "Test scenario 2"
+    }
+  ]
+}

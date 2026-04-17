@@ -1,0 +1,19 @@
+[project]
+name = "xmschain-mcp"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastmcp>=2.13.3",
+    "httpx>=0.28.1",
+    "jinja2>=3.1.6",
+    "langchain-openai>=1.1.5",
+    "loguru>=0.7.3",
+    "pydantic-settings>=2.12.0",
+    "tabulate>=0.9.0",
+]
+
+[[tool.uv.index]]
+url = "https://pypi.tuna.tsinghua.edu.cn/simple/"
+default = true
