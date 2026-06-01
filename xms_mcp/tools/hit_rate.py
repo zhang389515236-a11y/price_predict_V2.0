@@ -19,52 +19,52 @@ from tools.data import (
 def _build_test_cases(start_date: datetime, end_date: datetime) -> list[dict[str, Any]]:
     return [
         {
-            "query": "铁矿石日度到港量",
+            "query": "芯片月度出货量",
             "start_time": start_date.strftime("%Y-%m-%d"),
             "end_time": end_date.strftime("%Y-%m-%d"),
         },
         {
-            "query": "铁矿石周度到港量",
+            "query": "芯片周度产能利用率",
             "start_time": start_date.strftime("%Y-%m-%d"),
             "end_time": end_date.strftime("%Y-%m-%d"),
         },
         {
-            "query": "铁矿石月度产量",
+            "query": "芯片月度产量",
             "start_time": start_date.strftime("%Y-%m-%d"),
             "end_time": end_date.strftime("%Y-%m-%d"),
         },
         {
-            "query": "铁矿石价格指数",
+            "query": "芯片价格指数",
             "start_time": start_date.strftime("%Y-%m-%d"),
             "end_time": end_date.strftime("%Y-%m-%d"),
         },
         {
-            "query": "铁矿石库存数据",
+            "query": "芯片库存数据",
             "start_time": start_date.strftime("%Y-%m-%d"),
             "end_time": end_date.strftime("%Y-%m-%d"),
         },
         {
-            "query": "钢材产量数据",
+            "query": "晶圆产能数据",
             "start_time": start_date.strftime("%Y-%m-%d"),
             "end_time": end_date.strftime("%Y-%m-%d"),
         },
         {
-            "query": "螺纹钢价格",
+            "query": "存储芯片报价",
             "start_time": start_date.strftime("%Y-%m-%d"),
             "end_time": end_date.strftime("%Y-%m-%d"),
         },
         {
-            "query": "焦炭价格指数",
+            "query": "GPU芯片价格走势",
             "start_time": start_date.strftime("%Y-%m-%d"),
             "end_time": end_date.strftime("%Y-%m-%d"),
         },
         {
-            "query": "动力煤库存",
+            "query": "半导体设备出货量",
             "start_time": start_date.strftime("%Y-%m-%d"),
             "end_time": end_date.strftime("%Y-%m-%d"),
         },
         {
-            "query": "铁矿石",
+            "query": "芯片",
             "start_time": start_date.strftime("%Y-%m-%d"),
             "end_time": end_date.strftime("%Y-%m-%d"),
         },

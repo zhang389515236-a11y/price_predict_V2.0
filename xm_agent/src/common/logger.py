@@ -13,8 +13,11 @@ def configure_logging():
 
     # 获取日志级别
     try:
-        log_level = get_str_env("LOG_LEVEL", "").upper()
+        log_level = get_str_env("LOG_LEVEL", "INFO").upper()
     except (AttributeError, ValueError):
+        log_level = "INFO"
+
+    if not log_level:
         log_level = "INFO"
 
     if get_str_env("LOG_OUTPUT_TYPE", "") == "file":

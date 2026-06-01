@@ -1,16 +1,17 @@
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import START, StateGraph
 
-from .nodes import predict_reasoning_node, predict_report_node
+from .nodes import data_processing_node, prediction_node, report_node
 from .types import State
 
 
 def _build_base_graph():
     """Build and return the base state graph with all nodes and edges."""
     builder = StateGraph(State)
-    builder.add_edge(START, "predict_reasoning")
-    builder.add_node("predict_reasoning", predict_reasoning_node)
-    builder.add_node("predict_report", predict_report_node)
+    builder.add_edge(START, "data_processing")
+    builder.add_node("data_processing", data_processing_node)
+    builder.add_node("prediction", prediction_node)
+    builder.add_node("report", report_node)
     return builder
 
 

@@ -440,11 +440,11 @@ async def _fetch_data_async(
 
 @mcp.tool()
 async def fetch_data(
-    query: str = Field(description="数据需求文字描述，例如：铁矿石周度到港量"),
+    query: str = Field(description="数据需求文字描述，例如：芯片月度出货量"),
     start_time: str = Field(description="数据起始日期，格式：YYYY-MM-DD"),
     end_time: str = Field(description="数据截至日期，格式：YYYY-MM-DD"),
     frequency: str = Field(description="数据频率，例如：日度、月度、季度、半年度、年度"),
     task_id: Optional[Any] = Field(description="任务id（可选项，不要使用该参数）"),
 ) -> str:
-    """历史数据查询工具，查询铁矿石领域相关历史数据值，如果需要预测数据应当使用预测模型进行预测，起始和截至日期需要结合需求和当前时间判断填入"""
+    """历史数据查询工具，查询芯片行业相关历史数据值，如果需要预测数据应当使用预测模型进行预测，起始和截至日期需要结合需求和当前时间判断填入"""
     return await _fetch_data_async(query+frequency, start_time, end_time)

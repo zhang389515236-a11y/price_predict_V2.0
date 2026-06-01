@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>铁矿石AI预测系统 - 智能体应用</title>
+    <title>芯片AI预测系统 - 智能体应用</title>
     <style>
         * {
             margin: 0;
@@ -329,6 +329,28 @@
             cursor: not-allowed;
         }
 
+        .toast {
+            position: fixed;
+            top: 76px;
+            right: 20px;
+            background: rgba(44, 62, 80, 0.95);
+            color: white;
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+            z-index: 1200;
+            opacity: 0;
+            transform: translateY(-8px);
+            pointer-events: none;
+            transition: opacity 0.2s ease, transform 0.2s ease;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
         /* 滚动条样式 */
         ::-webkit-scrollbar {
             width: 6px;
@@ -355,15 +377,15 @@
             <svg viewBox="0 0 24 24" fill="currentColor">
                 <path d="M12 2L2 7v10c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-10-5z"/>
             </svg>
-            铁矿石AI预测系统
+            芯片AI预测系统
         </div>
         <div class="nav-items">
             <a href="/" class="nav-item">智能体应用</a>
-            <a href="#" class="nav-item">模型预测</a>
-            <a href="#" class="nav-item">写驱动</a>
-            <a href="#" class="nav-item">指标中心</a>
-            <a href="#" class="nav-item">图表中心</a>
-            <a href="#" class="nav-item">消息中心</a>
+            <a href="#" class="nav-item" onclick="handleTopNavClick(event, '模型预测')">模型预测</a>
+            <a href="#" class="nav-item" onclick="handleTopNavClick(event, '写驱动')">写驱动</a>
+            <a href="#" class="nav-item" onclick="handleTopNavClick(event, '指标中心')">指标中心</a>
+            <a href="#" class="nav-item" onclick="handleTopNavClick(event, '图表中心')">图表中心</a>
+            <a href="#" class="nav-item" onclick="handleTopNavClick(event, '消息中心')">消息中心</a>
             <a href="/admin" class="nav-item">系统管理</a>
         </div>
     </div>
@@ -376,7 +398,7 @@
                     <svg class="scenario-icon" viewBox="0 0 24 24" fill="currentColor">
                         <path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/>
                     </svg>
-                    铁矿石AI智能体
+                    芯片AI智能体
                 </div>
                 <button class="new-chat-btn" onclick="createNewChat()">
                     <span>+</span>
@@ -391,62 +413,62 @@
                     </svg>
                     价格预测
                 </div>
-                <div class="scenario-item" data-scenario="供需平衡" onclick="selectScenario(this)">
+                <div class="scenario-item" data-scenario="供需分析" onclick="selectScenario(this)">
                     <svg class="scenario-icon" viewBox="0 0 24 24" fill="currentColor">
                         <path d="M9 11H7v2h2v-2zm4 0h-2v2h2v-2zm4 0h-2v2h2v-2zm2-7h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11z"/>
                     </svg>
-                    供需平衡
+                    供需分析
                 </div>
-                <div class="scenario-item" data-scenario="供应分析" onclick="selectScenario(this)">
+                <div class="scenario-item" data-scenario="产能分析" onclick="selectScenario(this)">
                     <svg class="scenario-icon" viewBox="0 0 24 24" fill="currentColor">
                         <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/>
                     </svg>
-                    供应分析
+                    产能分析
                 </div>
-                <div class="scenario-item" data-scenario="需求分析" onclick="selectScenario(this)">
+                <div class="scenario-item" data-scenario="库存分析" onclick="selectScenario(this)">
                     <svg class="scenario-icon" viewBox="0 0 24 24" fill="currentColor">
                         <path d="M3.5 18.49l6-6.01 4 4L22 6.92l-1.41-1.41-7.09 7.97-4-4L2 16.99z"/>
                     </svg>
-                    需求分析
+                    库存分析
                 </div>
-                <div class="scenario-item" data-scenario="产研报告" onclick="selectScenario(this)">
+                <div class="scenario-item" data-scenario="行业报告" onclick="selectScenario(this)">
                     <svg class="scenario-icon" viewBox="0 0 24 24" fill="currentColor">
                         <path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/>
                     </svg>
-                    产研报告
+                    行业报告
                 </div>
             </div>
 
             <div class="history-section">
                 <div class="history-title">聊天历史</div>
-                <div class="history-item">这里是相关指标分内容</div>
-                <div class="history-item">普氏指数预测研究</div>
-                <div class="history-item">给出1-4周的价格预测</div>
-                <div class="history-item">你好</div>
-                <div class="history-item">你好</div>
+                <div class="history-item" onclick="reusePrompt('查看DDR5价格波动原因')">查看DDR5价格波动原因</div>
+                <div class="history-item" onclick="reusePrompt('AI芯片供需趋势研究')">AI芯片供需趋势研究</div>
+                <div class="history-item" onclick="reusePrompt('给出1-4周芯片价格预测')">给出1-4周芯片价格预测</div>
+                <div class="history-item" onclick="reusePrompt('分析晶圆代工产能变化')">分析晶圆代工产能变化</div>
+                <div class="history-item" onclick="reusePrompt('你好')">你好</div>
             </div>
         </div>
 
         <!-- 主聊天区域 -->
         <div class="main-content">
             <div class="chat-header">
-                <h2 id="chat-title">你好，价格预测智能体</h2>
+                <h2 id="chat-title">你好，芯片价格预测智能体</h2>
             </div>
 
             <div class="chat-messages" id="chatMessages">
                 <div class="welcome-message">
-                    <h1>你好，价格预测智能体</h1>
-                    <p>我可以帮您分析铁矿石价格走势和预测</p>
+                    <h1>你好，芯片价格预测智能体</h1>
+                    <p>我可以帮您分析芯片价格走势、供需结构与市场预测</p>
                 </div>
             </div>
 
             <div class="chat-input-area">
                 <div class="quick-actions">
-                    <button class="quick-action-btn" onclick="sendQuickMessage('普氏指数预测')">普氏指数预测</button>
-                    <button class="quick-action-btn" onclick="sendQuickMessage('港口库存预测')">港口库存预测</button>
-                    <button class="quick-action-btn" onclick="sendQuickMessage('给出1-4周的价格预测')">给出1-4周的价格预测</button>
+                    <button class="quick-action-btn" onclick="sendQuickMessage('DDR5价格预测')">DDR5价格预测</button>
+                    <button class="quick-action-btn" onclick="sendQuickMessage('晶圆代工产能分析')">晶圆代工产能分析</button>
+                    <button class="quick-action-btn" onclick="sendQuickMessage('给出1-4周的芯片价格预测')">给出1-4周的芯片价格预测</button>
                     <button class="quick-action-btn" onclick="sendQuickMessage('查看历史数据')">查看历史数据</button>
-                    <button class="quick-action-btn" onclick="sendQuickMessage('Model价格预测')">Model价格预测</button>
+                    <button class="quick-action-btn" onclick="sendQuickMessage('AI芯片价格预测')">AI芯片价格预测</button>
                 </div>
                 <div class="input-container">
                     <input type="text" class="chat-input" id="messageInput" placeholder="发送消息..." onkeypress="handleKeyPress(event)">
@@ -460,9 +482,52 @@
         </div>
     </div>
 
+    <div class="toast" id="appToast"></div>
+
     <script>
         let currentSessionId = null;
         let currentScenario = '价格预测';
+        let toastTimer = null;
+
+        function formatElapsedTime(elapsedMs) {
+            if (!elapsedMs || elapsedMs < 1000) {
+                return `${elapsedMs || 0} ms`;
+            }
+            return `${(elapsedMs / 1000).toFixed(1)} s`;
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('appToast');
+            if (!toast) return;
+
+            toast.textContent = message;
+            toast.classList.add('show');
+
+            if (toastTimer) {
+                clearTimeout(toastTimer);
+            }
+
+            toastTimer = setTimeout(() => {
+                toast.classList.remove('show');
+            }, 2200);
+        }
+
+        function handleTopNavClick(event, label) {
+            event.preventDefault();
+            showToast(`${label} 页面暂未开放`);
+        }
+
+        function focusInputWithMessage(message) {
+            const input = document.getElementById('messageInput');
+            input.value = message;
+            input.focus();
+            input.setSelectionRange(input.value.length, input.value.length);
+        }
+
+        function reusePrompt(message) {
+            focusInputWithMessage(message);
+            showToast('已将历史问题填入输入框');
+        }
 
         // 创建新对话
         async function createNewChat() {
@@ -478,7 +543,7 @@
             chatMessages.innerHTML = `
                 <div class="welcome-message">
                     <h1>你好，${currentScenario}智能体</h1>
-                    <p>我可以帮您分析铁矿石相关问题</p>
+                    <p>我可以帮您分析芯片行业相关问题</p>
                 </div>
             `;
         }
@@ -512,6 +577,7 @@
             // 禁用发送按钮
             const sendBtn = document.getElementById('sendBtn');
             sendBtn.disabled = true;
+            const loadingMessage = addMessage('assistant', '正在分析中，请稍候...', { isLoading: true });
             
             try {
                 const response = await fetch('/api/chat/send', {
@@ -525,9 +591,18 @@
                 });
                 
                 const data = await response.json();
-                addMessage('assistant', data.response);
+                if (!response.ok || data.status === 'error') {
+                    updateMessage(loadingMessage, data.error || '抱歉，服务暂时不可用，请稍后重试。', 0);
+                    return;
+                }
+
+                updateMessage(
+                    loadingMessage,
+                    data.content || data.response || '暂未生成有效结果，请稍后重试。',
+                    data.elapsed_ms || 0
+                );
             } catch (error) {
-                addMessage('assistant', '抱歉，发生了错误，请稍后重试。');
+                updateMessage(loadingMessage, '抱歉，发生了错误，请稍后重试。', 0);
             } finally {
                 sendBtn.disabled = false;
             }
@@ -535,12 +610,13 @@
 
         // 快捷消息
         function sendQuickMessage(message) {
-            document.getElementById('messageInput').value = message;
+            focusInputWithMessage(message);
+            showToast('已填入快捷问题，正在发送');
             sendMessage();
         }
 
         // 添加消息到聊天区域
-        function addMessage(role, content) {
+        function addMessage(role, content, options = {}) {
             const chatMessages = document.getElementById('chatMessages');
             
             // 移除欢迎消息
@@ -551,13 +627,37 @@
             
             const messageDiv = document.createElement('div');
             messageDiv.className = `message ${role}`;
+            if (options.isLoading) {
+                messageDiv.dataset.loading = 'true';
+            }
             messageDiv.innerHTML = `
                 <div class="message-avatar">${role === 'user' ? '我' : 'AI'}</div>
-                <div class="message-content">${content.replace(/\n/g, '<br>')}</div>
+                <div class="message-body">
+                    <div class="message-content">${content.replace(/\n/g, '<br>')}</div>
+                    <div class="message-meta">${options.isLoading ? '处理中...' : ''}</div>
+                </div>
             `;
             
             chatMessages.appendChild(messageDiv);
             chatMessages.scrollTop = chatMessages.scrollHeight;
+            return messageDiv;
+        }
+
+        function updateMessage(messageDiv, content, elapsedMs = 0) {
+            if (!messageDiv) return;
+
+            const contentEl = messageDiv.querySelector('.message-content');
+            const metaEl = messageDiv.querySelector('.message-meta');
+
+            if (contentEl) {
+                contentEl.innerHTML = content.replace(/\n/g, '<br>');
+            }
+
+            if (metaEl) {
+                metaEl.textContent = elapsedMs > 0 ? `耗时：${formatElapsedTime(elapsedMs)}` : '';
+            }
+
+            delete messageDiv.dataset.loading;
         }
 
         // 处理回车键

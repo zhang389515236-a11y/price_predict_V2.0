@@ -49,69 +49,69 @@ class HitRateTest:
         # end_date = datetime(2025, 1, 31)    # 固定结束日期
 
         test_cases = [
-            # 铁矿石相关查询
+            # 芯片相关查询
             {
-                "query": "铁矿石日度到港量",
+                "query": "芯片月度出货量",
                 "start_time": start_date.strftime("%Y-%m-%d"),
                 "end_time": end_date.strftime("%Y-%m-%d"),
-                "expected_keywords": ["铁矿石", "到港", "港口"],
+                "expected_keywords": ["芯片", "出货", "出货量"],
             },
             {
-                "query": "铁矿石周度到港量",
+                "query": "芯片周度产能利用率",
                 "start_time": start_date.strftime("%Y-%m-%d"),
                 "end_time": end_date.strftime("%Y-%m-%d"),
-                "expected_keywords": ["铁矿石", "到港"],
+                "expected_keywords": ["芯片", "产能"],
             },
             {
-                "query": "铁矿石月度产量",
+                "query": "芯片月度产量",
                 "start_time": start_date.strftime("%Y-%m-%d"),
                 "end_time": end_date.strftime("%Y-%m-%d"),
-                "expected_keywords": ["铁矿石", "产量"],
+                "expected_keywords": ["芯片", "产量"],
             },
             {
-                "query": "铁矿石价格指数",
+                "query": "芯片价格指数",
                 "start_time": start_date.strftime("%Y-%m-%d"),
                 "end_time": end_date.strftime("%Y-%m-%d"),
-                "expected_keywords": ["铁矿石", "价格", "指数"],
+                "expected_keywords": ["芯片", "价格", "指数"],
             },
             {
-                "query": "铁矿石库存数据",
+                "query": "芯片库存数据",
                 "start_time": start_date.strftime("%Y-%m-%d"),
                 "end_time": end_date.strftime("%Y-%m-%d"),
-                "expected_keywords": ["铁矿石", "库存"],
+                "expected_keywords": ["芯片", "库存"],
             },
-            # 钢铁相关查询
+            # 晶圆/半导体相关查询
             {
-                "query": "钢材产量数据",
+                "query": "晶圆产能数据",
                 "start_time": start_date.strftime("%Y-%m-%d"),
                 "end_time": end_date.strftime("%Y-%m-%d"),
-                "expected_keywords": ["钢材", "产量"],
-            },
-            {
-                "query": "螺纹钢价格",
-                "start_time": start_date.strftime("%Y-%m-%d"),
-                "end_time": end_date.strftime("%Y-%m-%d"),
-                "expected_keywords": ["螺纹钢", "价格"],
-            },
-            # 煤炭相关查询
-            {
-                "query": "焦煤价格指数",
-                "start_time": start_date.strftime("%Y-%m-%d"),
-                "end_time": end_date.strftime("%Y-%m-%d"),
-                "expected_keywords": ["焦煤", "价格"],
+                "expected_keywords": ["晶圆", "产能"],
             },
             {
-                "query": "动力煤库存",
+                "query": "存储芯片报价",
                 "start_time": start_date.strftime("%Y-%m-%d"),
                 "end_time": end_date.strftime("%Y-%m-%d"),
-                "expected_keywords": ["动力煤", "库存"],
+                "expected_keywords": ["存储", "报价"],
+            },
+            # 设备/材料相关查询
+            {
+                "query": "GPU芯片价格走势",
+                "start_time": start_date.strftime("%Y-%m-%d"),
+                "end_time": end_date.strftime("%Y-%m-%d"),
+                "expected_keywords": ["GPU", "价格"],
+            },
+            {
+                "query": "半导体设备出货量",
+                "start_time": start_date.strftime("%Y-%m-%d"),
+                "end_time": end_date.strftime("%Y-%m-%d"),
+                "expected_keywords": ["半导体", "设备", "出货"],
             },
             # 边界测试
             {
-                "query": "铁矿石",
+                "query": "芯片",
                 "start_time": start_date.strftime("%Y-%m-%d"),
                 "end_time": end_date.strftime("%Y-%m-%d"),
-                "expected_keywords": ["铁矿石"],
+                "expected_keywords": ["芯片"],
             },
         ]
 

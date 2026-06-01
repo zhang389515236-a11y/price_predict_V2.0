@@ -1,160 +1,298 @@
 """
-XM Iron - 铁矿石AI预测系统
-主应用入口
+XM Iron - 芯片AI预测系统
+FastAPI Server 主入口
 """
-from flask import Flask, render_template, request, jsonify, session
-from datetime import datetime
+import os
+import time
 import uuid
+from datetime import datetime
+from pathlib import Path
 
-app = Flask(__name__)
-app.secret_key = 'xm_iron_secret_key_2024'
+from fastapi import FastAPI, Request
+from fastapi.responses import HTMLResponse
+from fastapi.templating import Jinja2Templates
+from loguru import logger
 
-# 模拟数据存储
-chat_sessions = {}
-admin_data = []
+from deps import SCENARIO_ROUTER_MAP, MCP_SETTINGS, build_agent_query, extract_agent_content, get_agent_modules
+from observability import trace_web_request
+from response_format import build_explainable_response
+from src.common.langfuse_callback import flush_langfuse
+from routers import deepresearch, scenarios, analysis
 
-# 初始化一些模拟数据
-def init_mock_data():
-    global admin_data
-    admin_data = [
-        {
-            "id": 1,
-            "name": "价格预测_铁矿石_PBF_Model1",
-            "model": "ModelPriceForward",
-            "status": "运行中",
-            "created_at": "2025-02-17 10:48",
-            "actions": ["详情", "暂停"]
-        },
-        {
-            "id": 2,
-            "name": "供需平衡_铁矿石_需求",
-            "model": "ModelDemandForward",
-            "status": "运行中",
-            "created_at": "2024-10-01 15:19:59",
-            "actions": ["详情", "暂停"]
-        },
-        {
-            "id": 3,
-            "name": "供应_澳洲铁矿_供应",
-            "model": "ModelSupplyForward",
-            "status": "运行中",
-            "created_at": "2025-02-01 12:32:45",
-            "actions": ["详情", "暂停"]
-        },
-    ]
+app = FastAPI(title="芯片AI预测系统", version="1.0.0")
 
-init_mock_data()
+# Templates
+templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 
-@app.route('/')
-def index():
+# Register routers
+app.include_router(deepresearch.router)
+app.include_router(scenarios.router)
+app.include_router(analysis.router)
+
+# In-memory session store
+chat_sessions: dict = {}
+
+# Mock admin data
+admin_data = [
+    {
+        "id": 1,
+        "name": "价格预测_DDR5_合约价_Model1",
+        "model": "ModelPriceForward",
+        "status": "运行中",
+        "created_at": "2025-02-17 10:48",
+        "actions": ["详情", "暂停"],
+    },
+    {
+        "id": 2,
+        "name": "供需分析_AI芯片_服务器需求",
+        "model": "ModelDemandForward",
+        "status": "运行中",
+        "created_at": "2024-10-01 15:19:59",
+        "actions": ["详情", "暂停"],
+    },
+    {
+        "id": 3,
+        "name": "产能分析_晶圆代工_先进制程",
+        "model": "ModelSupplyForward",
+        "status": "运行中",
+        "created_at": "2025-02-01 12:32:45",
+        "actions": ["详情", "暂停"],
+    },
+]
+
+
+# ── Pages ────────────────────────────────────────────────────────────────
+
+@app.get("/", response_class=HTMLResponse)
+async def index(request: Request):
     """前端聊天页面"""
-    return render_template('chat.html')
+    return templates.TemplateResponse(request, "chat.html")
 
-@app.route('/admin')
-def admin():
+
+@app.get("/admin", response_class=HTMLResponse)
+async def admin_page(request: Request):
     """后台管理页面"""
-    return render_template('admin.html')
+    return templates.TemplateResponse(request, "admin.html")
 
-@app.route('/api/chat/new', methods=['POST'])
-def new_chat():
+
+# ── Unified chat endpoint (routes to correct router) ─────────────────────
+
+@app.post("/api/chat/new")
+async def new_chat():
     """创建新对话"""
     session_id = str(uuid.uuid4())
     chat_sessions[session_id] = {
-        'id': session_id,
-        'messages': [],
-        'created_at': datetime.now().isoformat()
+        "id": session_id,
+        "messages": [],
+        "created_at": datetime.now().isoformat(),
     }
-    return jsonify({'session_id': session_id})
+    return {"session_id": session_id}
 
-@app.route('/api/chat/send', methods=['POST'])
-def send_message():
-    """发送消息"""
-    data = request.json
-    session_id = data.get('session_id')
-    message = data.get('message')
-    scenario = data.get('scenario', '价格预测')
-    
-    if session_id not in chat_sessions:
-        return jsonify({'error': '会话不存在'}), 404
-    
-    # 保存用户消息
-    chat_sessions[session_id]['messages'].append({
-        'role': 'user',
-        'content': message,
-        'timestamp': datetime.now().isoformat()
-    })
-    
-    # 模拟AI回复
-    ai_response = generate_ai_response(message, scenario)
-    chat_sessions[session_id]['messages'].append({
-        'role': 'assistant',
-        'content': ai_response,
-        'timestamp': datetime.now().isoformat()
-    })
-    
-    return jsonify({
-        'response': ai_response,
-        'session_id': session_id
+
+@app.post("/api/chat/send")
+async def send_message(request: Request):
+    """统一聊天入口 — 按场景路由到对应 Router 逻辑"""
+    data = await request.json()
+    session_id = data.get("session_id", "")
+    message = (data.get("message") or "").strip()
+    scenario = data.get("scenario", "价格预测")
+
+    if not session_id or session_id not in chat_sessions:
+        return {"status": "error", "error": "会话不存在或缺少会话ID"}
+
+    if not message:
+        return {"status": "error", "error": "消息不能为空"}
+
+    # Save user message
+    chat_sessions[session_id]["messages"].append({
+        "role": "user",
+        "content": message,
+        "timestamp": datetime.now().isoformat(),
     })
 
-@app.route('/api/chat/history/<session_id>', methods=['GET'])
-def get_history(session_id):
+    router_type = SCENARIO_ROUTER_MAP.get(scenario, "scenarios")
+    query = build_agent_query(message, scenario)
+    started_at = time.perf_counter()
+
+    with trace_web_request(
+        name=f"web-{router_type}",
+        session_id=session_id,
+        tags=[router_type, scenario, "web"],
+        metadata={"scenario": scenario, "session_id": session_id, "message_preview": message[:120]},
+    ) as langfuse_handler:
+        try:
+            modules = get_agent_modules()
+            if router_type == "deepresearch":
+                result = await modules["run_deepresearch"](query, mcp_settings=MCP_SETTINGS, callbacks=[langfuse_handler] if langfuse_handler else None)
+                content = extract_agent_content(result)
+            elif router_type == "analysis":
+                from routers.analysis import _run_fast_analysis
+                content = await _run_fast_analysis(message, scenario)
+            else:
+                result = await modules["run_scenarios"](query, mcp_settings=MCP_SETTINGS, callbacks=[langfuse_handler] if langfuse_handler else None)
+                content = extract_agent_content(result)
+
+            if langfuse_handler is not None:
+                try:
+                    langfuse_handler.update_current_trace(
+                        metadata={
+                            "scenario": scenario,
+                            "router_type": router_type,
+                            "session_id": session_id,
+                            "message_preview": message[:120],
+                            "result_preview": (content or "")[:200],
+                        }
+                    )
+                except Exception:
+                    pass
+        except Exception as exc:
+            logger.error(f"Agent error: {exc}")
+            error_msg = f"Agent 调用失败: {exc}"
+            chat_sessions[session_id]["messages"].append({
+                "role": "assistant",
+                "content": error_msg,
+                "timestamp": datetime.now().isoformat(),
+                "status": "error",
+            })
+            return {"status": "error", "error": error_msg}
+        finally:
+            flush_langfuse()
+
+    elapsed_ms = int((time.perf_counter() - started_at) * 1000)
+    ai_response = content or "暂未生成有效结果，请稍后重试。"
+
+    chat_sessions[session_id]["messages"].append({
+        "role": "assistant",
+        "content": ai_response,
+        "timestamp": datetime.now().isoformat(),
+        "scenario": scenario,
+        "agent_type": router_type,
+        "status": "success",
+        "elapsed_ms": elapsed_ms,
+    })
+
+    return build_explainable_response(
+        ai_response,
+        scenario=scenario,
+        message=message,
+        agent_type=router_type,
+        elapsed_ms=elapsed_ms,
+    ) | {"session_id": session_id}
+
+
+@app.get("/api/chat/history/{session_id}")
+async def get_history(session_id: str):
     """获取对话历史"""
     if session_id not in chat_sessions:
-        return jsonify({'error': '会话不存在'}), 404
-    
-    return jsonify(chat_sessions[session_id])
+        return {"error": "会话不存在"}
+    return chat_sessions[session_id]
 
-@app.route('/api/admin/data', methods=['GET'])
-def get_admin_data():
-    """获取后台数据列表"""
-    page = int(request.args.get('page', 1))
-    page_size = int(request.args.get('page_size', 10))
-    
+
+@app.get("/api/metrics/summary")
+async def metrics_summary():
+    """简易运行指标，供前端/运维查看。"""
+    total_sessions = len(chat_sessions)
+    total_messages = sum(len(s.get("messages", [])) for s in chat_sessions.values())
+    assistant_messages = sum(
+        1 for s in chat_sessions.values() for m in s.get("messages", []) if m.get("role") == "assistant"
+    )
+    error_messages = sum(
+        1 for s in chat_sessions.values() for m in s.get("messages", []) if m.get("status") == "error"
+    )
+    scenario_counts = {}
+    for session in chat_sessions.values():
+        for msg in session.get("messages", []):
+            scenario = msg.get("scenario")
+            if scenario:
+                scenario_counts[scenario] = scenario_counts.get(scenario, 0) + 1
+    return {
+        "total_sessions": total_sessions,
+        "total_messages": total_messages,
+        "assistant_messages": assistant_messages,
+        "error_messages": error_messages,
+        "scenario_counts": scenario_counts,
+    }
+
+
+@app.post("/api/admin/audit")
+async def write_audit_log(request: Request):
+    """简单审计入口，记录关键操作。"""
+    body = await request.json()
+    entry = {
+        "id": str(uuid.uuid4()),
+        "actor": body.get("actor", "system"),
+        "action": body.get("action", "unknown"),
+        "resource": body.get("resource", "unknown"),
+        "detail": body.get("detail", {}),
+        "created_at": datetime.now().isoformat(),
+    }
+    admin_data.append({
+        "id": len(admin_data) + 1,
+        "name": f"审计记录_{entry['action']}",
+        "model": "audit-log",
+        "status": "已记录",
+        "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "actions": ["详情"],
+        "audit": entry,
+    })
+    return {"success": True, "entry": entry}
+
+
+@app.get("/api/admin/audit")
+async def list_audit_logs(page: int = 1, page_size: int = 10):
+    """获取审计记录列表。"""
+    audit_rows = [item for item in admin_data if item.get("model") == "audit-log"]
     start = (page - 1) * page_size
     end = start + page_size
-    
-    return jsonify({
-        'data': admin_data[start:end],
-        'total': len(admin_data),
-        'page': page,
-        'page_size': page_size
-    })
+    return {
+        "data": audit_rows[start:end],
+        "total": len(audit_rows),
+        "page": page,
+        "page_size": page_size,
+    }
 
-@app.route('/api/admin/data/<int:data_id>', methods=['DELETE'])
-def delete_data(data_id):
+
+# ── Admin endpoints ──────────────────────────────────────────────────────
+
+@app.get("/api/admin/data")
+async def get_admin_data(page: int = 1, page_size: int = 10):
+    """获取后台数据列表"""
+    start = (page - 1) * page_size
+    end = start + page_size
+    return {
+        "data": admin_data[start:end],
+        "total": len(admin_data),
+        "page": page,
+        "page_size": page_size,
+    }
+
+
+@app.delete("/api/admin/data/{data_id}")
+async def delete_data(data_id: int):
     """删除数据"""
     global admin_data
-    admin_data = [d for d in admin_data if d['id'] != data_id]
-    return jsonify({'success': True})
+    admin_data = [d for d in admin_data if d["id"] != data_id]
+    return {"success": True}
 
-@app.route('/api/admin/data/<int:data_id>/action', methods=['POST'])
-def data_action(data_id):
+
+@app.post("/api/admin/data/{data_id}/action")
+async def data_action(data_id: int, request: Request):
     """执行数据操作（详情、暂停等）"""
-    action = request.json.get('action')
-    data_item = next((d for d in admin_data if d['id'] == data_id), None)
-    
+    body = await request.json()
+    action = body.get("action")
+    data_item = next((d for d in admin_data if d["id"] == data_id), None)
+
     if not data_item:
-        return jsonify({'error': '数据不存在'}), 404
-    
-    if action == '暂停':
-        data_item['status'] = '已暂停'
-    elif action == '启动':
-        data_item['status'] = '运行中'
-    
-    return jsonify({'success': True, 'data': data_item})
+        return {"error": "数据不存在"}
 
-def generate_ai_response(message, scenario):
-    """生成AI回复（模拟）"""
-    responses = {
-        '价格预测': f'根据当前市场数据分析，针对您的问题"{message}"，铁矿石价格预测如下：\n\n预计未来一周价格将在当前基础上波动±3%，主要影响因素包括：\n1. 澳洲发货量\n2. 中国港口库存\n3. 钢厂需求变化',
-        '供需平衡': f'关于"{message}"的供需平衡分析：\n\n当前供需处于相对平衡状态，供应端澳洲、巴西发货稳定，需求端钢厂开工率维持在较高水平。',
-        '供应分析': f'供应分析结果：\n\n针对"{message}"，当前主要供应国发货情况：\n- 澳洲：周度发货量约1800万吨\n- 巴西：周度发货量约600万吨',
-        '需求分析': f'需求分析：\n\n关于"{message}"，当前需求端表现：\n- 钢厂开工率：85%\n- 日均铁水产量：240万吨\n- 港口库存：1.3亿吨',
-        '产研报告': f'产研报告生成中...\n\n针对"{message}"的深度分析报告将包含：\n1. 市场现状\n2. 供需分析\n3. 价格走势\n4. 投资建议'
-    }
-    
-    return responses.get(scenario, f'收到您的问题：{message}。正在为您分析...')
+    if action == "暂停":
+        data_item["status"] = "已暂停"
+    elif action == "启动":
+        data_item["status"] = "运行中"
 
-if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5000, debug=True)
+    return {"success": True, "data": data_item}
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run("app:app", host="0.0.0.0", port=5001, reload=True)

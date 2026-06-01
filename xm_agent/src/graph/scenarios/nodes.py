@@ -19,6 +19,7 @@ from src.prompts.template import (
 from src.agents import create_agent, merge_mcp_tools
 from src.agents.utils import extract_replayable_messages, get_tool_callback
 from src.agents.tool_injection import wrap_tools_with_dynamic_params
+from src.common.langfuse_callback import get_langfuse_client
 from .types import State
 
 
@@ -56,28 +57,53 @@ def get_agent_prompt(agent_name: str) -> str:
     return f"{graph_name}/{agent_name}"
 
 
-async def predict_reasoning_node(
-    state: State, config: RunnableConfig
-) -> Command[Literal["predict_report"]]:
-    logger.info("predict_reasoning node is running.")
-    agent_name = "predict_reasoning"
+def _trace_graph_event(callbacks, event_name: str, payload: dict):
+    for callback in callbacks or []:
+        tracer = getattr(callback, "langfuse", None)
+        trace = getattr(callback, "trace", None)
+        if not tracer or not trace:
+            continue
+        try:
+            trace.span(
+                name=f"graph:{event_name}",
+                input=str(payload)[:800],
+                metadata={"graph": graph_name, "event": event_name},
+            ).end(output="ok", metadata=payload)
+        except Exception:
+            logger.debug(f"Failed to trace graph event: {event_name}")
+
+
+_DSML_RE = re.compile(r'<[｜|]+DSML[｜|]+[^>]*>.*?</[｜|]+DSML[｜|]+[^>]*>', re.DOTALL)
+
+
+def strip_dsml(text: str) -> str:
+    """Remove DeepSeek DSML tool-call markup from text."""
+    cleaned = _DSML_RE.sub('', text).strip()
+    return cleaned if cleaned else text
+
+
+async def _run_agent_node(
+    state: State,
+    config: RunnableConfig,
+    agent_name: str,
+    goto: str,
+):
+    """Shared logic for running a ReAct agent node with MCP tools."""
+    logger.info(f"{agent_name} node is running.")
+    _trace_graph_event(config.get("callbacks", []), f"{agent_name}_start", {"agent": agent_name})
 
     _, loaded_tools = await merge_mcp_tools(
         agent_name, config["configurable"]["mcp_settings"], []
     )
 
-    # MCP的tools% 一让入task_id, 内部的tools不做注入
     injection_tools = [wrap_tools_with_dynamic_params(t) for t in loaded_tools]
     agent = create_agent(
         graph_name,
         agent_name,
         injection_tools,
-        # 目前与DeepResearch共同使用default的researcher
         "deepresearch/default/researcher",
-        # pre_model_hook,
     )
 
-    # Invoke the agent
     agent_input = {"messages": state["messages"]}
     logger.info(f"Agent input: {agent_input}")
 
@@ -112,14 +138,16 @@ async def predict_reasoning_node(
             f"estimated tokens before: ~{token_count_before}, after: ~{token_count_after}"
         )
 
-    goto = "predict_report"
     agent = cast(CompiledStateGraph, agent)
     result = {}
     with get_tool_callback() as cb:
         try:
             result = await agent.ainvoke(
                 input=agent_input,
-                config={"recursion_limit": 50},
+                config={
+                    "recursion_limit": 50,
+                    "callbacks": config.get("callbacks", []),
+                },
             )
         except GraphRecursionError:
             recursion_model = get_llm_by_type(
@@ -138,7 +166,6 @@ async def predict_reasoning_node(
             return Command(
                 update={
                     "messages": [
-                        # TODO 优化描述
                         HumanMessage(
                             content=str(e),
                             name=agent_name,
@@ -156,15 +183,40 @@ async def predict_reasoning_node(
     )
 
 
-async def predict_report_node(state: State, config: RunnableConfig):
+async def data_processing_node(
+    state: State, config: RunnableConfig
+) -> Command[Literal["prediction"]]:
+    """Data processing node: fetch and prepare data via MCP tools (fetch_data, fetch_knowledge, fetch_graph)."""
+    return await _run_agent_node(state, config, "data_processing", "prediction")
+
+
+async def prediction_node(
+    state: State, config: RunnableConfig
+) -> Command[Literal["report"]]:
+    """Prediction node: run model selection and prediction via MCP tools (model_choice, model_predict)."""
+    return await _run_agent_node(state, config, "prediction", "report")
+
+
+async def report_node(state: State, config: RunnableConfig):
+    """Report node: generate the final prediction report."""
     is_predict = config.get("configurable", {}).get("is_predict", False)
     predict_date = config["configurable"]["predict_date"]
     data_ids = config["configurable"]["data_ids"]
 
-    llm = get_llm_by_type(AGENT_LLM_MAP["predict_report"])
+    # Clean DSML markup from upstream messages before feeding to report LLM
+    cleaned_state = {"messages": []}
+    for msg in state.get("messages", []):
+        if hasattr(msg, "content") and isinstance(msg.content, str):
+            cleaned_content = strip_dsml(msg.content)
+            cleaned_msg = msg.model_copy(update={"content": cleaned_content})
+            cleaned_state["messages"].append(cleaned_msg)
+        else:
+            cleaned_state["messages"].append(msg)
+
+    llm = get_llm_by_type(AGENT_LLM_MAP["report"])
     messages = apply_prompt_template(
-        get_agent_prompt("predict_report"),
-        state,
+        get_agent_prompt("report"),
+        cleaned_state,
         extra_variables={
             "is_predict": is_predict,
             "predict_date": predict_date,
@@ -172,10 +224,14 @@ async def predict_report_node(state: State, config: RunnableConfig):
         },
     )
     response = await llm.ainvoke(messages)
-    logger.info(f"Reporter response: {response.content}")
+
+    # Strip any DSML from the report output itself
+    if hasattr(response, "content") and isinstance(response.content, str):
+        response.content = strip_dsml(response.content)
+
+    logger.info(f"Report response: {response.content}")
 
     if is_predict:
-        # TODO 数据预测产格格式化输
         try:
             logger.info(
                 markdown_table_to_json(
@@ -183,7 +239,6 @@ async def predict_report_node(state: State, config: RunnableConfig):
                 )
             )
         except Exception:
-            logger.warning("predict data extra error")
-            # TODO 回调业务侧存储数据
+            logger.warning("predict data extract error")
 
     return {"messages": response}

@@ -10,8 +10,9 @@ AgentName = Literal[
     "researcher",
     "analyst",
     "reporter",
-    "predict_reasoning",
-    "predict_report",
+    "data_processing",
+    "prediction",
+    "report",
     "suggested",
 ]
 
@@ -22,8 +23,9 @@ AGENT_LLM_MAP: dict[AgentName, LLMType] = {
     "researcher": "block",
     "analyst": "block",
     "reporter": "streaming",
-    "predict_reasoning": "block",
-    "predict_report": "streaming",
+    "data_processing": "block",
+    "prediction": "block",
+    "report": "streaming",
     "suggested": "block",
 }
 
@@ -33,7 +35,8 @@ AGENT_TOKEN_LIMIT: dict[AgentName, int] = {
     "researcher": get_int_env("TOKEN_LIMIT_RESEARCHER"),
     "analyst": get_int_env("TOKEN_LIMIT_ANALYST"),
     "reporter": get_int_env("TOKEN_LIMIT_REPORTER"),
-    "predict_reasoning": get_int_env("TOKEN_LIMIT_PREDICT_REASONING"),
-    "predict_report": get_int_env("TOKEN_LIMIT_PREDICT_REPORT"),
+    "data_processing": get_int_env("TOKEN_LIMIT_DATA_PROCESSING"),
+    "prediction": get_int_env("TOKEN_LIMIT_PREDICTION"),
+    "report": get_int_env("TOKEN_LIMIT_REPORT"),
     "suggested": get_int_env("TOKEN_LIMIT_SUGGESTED"),
 }
